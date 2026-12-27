@@ -1,0 +1,517 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8">
+<title>Vroum Service</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-180.png"><link rel="icon" href="icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Vroum Service"><meta name="theme-color" content="#1b7772">
+<style>
+@font-face{font-family:"Barlow";font-weight:500;font-display:swap;src:url(fonts/barlow-latin-500-normal.woff2) format("woff2")}
+@font-face{font-family:"Barlow";font-weight:600;font-display:swap;src:url(fonts/barlow-latin-600-normal.woff2) format("woff2")}
+@font-face{font-family:"Barlow Condensed";font-weight:600;font-display:swap;src:url(fonts/barlow-condensed-latin-600-normal.woff2) format("woff2")}
+@font-face{font-family:"Barlow Condensed";font-weight:700;font-display:swap;src:url(fonts/barlow-condensed-latin-700-normal.woff2) format("woff2")}
+
+:root{color-scheme:light;--paint:#1b7772;--on:#fff;--ink:#17191a;--dial:#f7f4ea;--red:#d5281b}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;min-height:100%}
+body{background:var(--paint);color:var(--on);font:500 16px/1.45 Barlow,system-ui,sans-serif;overflow-x:clip;transition:background .4s}
+main{max-width:1040px;margin:auto;padding:14px 16px 32px;display:grid;gap:14px}
+h1{font:700 clamp(26px,5vw,40px)/1.05 "Barlow Condensed",sans-serif;margin:0}
+button{font:inherit;color:inherit;border:0;cursor:pointer;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+:focus-visible{outline:3px solid var(--on);outline-offset:3px}
+#pick{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+#pick button{min-height:44px;padding:4px;border-radius:10px;background:rgb(0 0 0/.16);font:600 18px/1 "Barlow Condensed",sans-serif}
+#pick button[aria-pressed=true]{background:var(--dial);color:var(--ink)}
+#cols{display:grid;gap:14px}
+#about{margin:0;min-height:3em;font-size:15px}
+#dial{display:block;width:min(100%,30vh,440px);min-width:215px;margin:auto}
+#dial text{font-family:"Barlow Condensed",sans-serif;font-weight:700;fill:var(--ink)}
+.row{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:8px}
+.row button{min-height:50px;border-radius:10px;background:rgb(0 0 0/.2);font-weight:600;line-height:1.15;padding:4px 6px}
+.row button[aria-pressed=true]{background:var(--dial);color:var(--ink)}
+#start{background:var(--ink);color:#fff}
+#start[aria-pressed=true]{background:var(--red);color:#fff}
+#pedals{display:grid;grid-template-columns:1fr 1.5fr;gap:12px}
+.pedal{position:relative;height:clamp(140px,22vh,210px);border-radius:16px;background:#17191a;color:#fff;overflow:hidden;touch-action:none;font-weight:600;font-size:18px;box-shadow:inset 0 0 0 4px #2d3133}
+.pedal i{position:absolute;inset:0;transform:scaleY(0);transform-origin:bottom;background:var(--red)}
+#gas i{background:#e9e4d3}
+.pedal::after{content:"";position:absolute;inset:14px;background:repeating-linear-gradient(#fff3 0 5px,transparent 5px 18px);border-radius:6px}
+.pedal span{position:absolute;z-index:1;left:50%;bottom:16px;transform:translateX(-50%);background:#17191a;padding:3px 12px;border-radius:6px}
+#hint{margin:0;font-size:14px}
+label{display:grid;grid-template-columns:104px 1fr;align-items:center;min-height:44px}
+input[type=range]{width:100%;height:44px;margin:0;accent-color:var(--ink)}
+#note{margin:0;font-size:14px;border-top:1px solid;padding-top:12px;max-width:70ch}
+#gps{min-height:56px;border-radius:10px;background:rgb(0 0 0/.2);font-weight:600;font-size:18px;width:100%}
+#gps[aria-pressed=true]{background:var(--dial);color:var(--ink)}
+#stat{margin:0;padding:12px 14px;border-radius:10px;background:rgb(0 0 0/.2);display:grid;gap:4px}
+[hidden]{display:none!important}
+#msg{margin:0;font-weight:600}#msg:empty{display:none}
+@media(min-width:760px){#pick{grid-template-columns:repeat(7,minmax(0,1fr))}#cols{grid-template-columns:1fr 1fr;gap:32px;align-items:center}#dial{width:100%}#ctl{display:grid;gap:14px}}
+@media(max-width:759px){#ctl{display:grid;gap:12px}}
+@media(prefers-reduced-motion:reduce){body{transition:none}}
+</style></head><body><main>
+<h1>Vroum Service</h1>
+<div id="pick" role="group" aria-label="Choix du moteur"></div>
+<div id="cols">
+<div><svg id="dial" viewBox="0 0 400 400" role="img" aria-label="Compte-tours"></svg></div>
+<div id="ctl">
+<p id="about"></p>
+<button id="gps" aria-pressed="false">Suivre ma voiture (GPS)</button>
+<div class="row"><button id="start" aria-pressed="false">Démarrer</button><button id="neutral" aria-pressed="false">Point mort</button><button id="demo" aria-pressed="false">Trajet auto</button><button id="air" hidden>Pschiit</button></div>
+<p id="msg" role="status"></p>
+<div id="stat" hidden><span id="s1"></span><span id="s2"></span><span id="s3"></span></div>
+<div id="pedals"><button class="pedal" id="brk"><i></i><span>Frein</span></button><button class="pedal" id="gas"><i></i><span>Accélérateur</span></button></div>
+<p id="hint">Gardez le doigt appuyé, et glissez vers le haut pour enfoncer la pédale. Au clavier : flèches haut et bas.</p>
+<div><label for="vol">Volume<input id="vol" type="range" min="0" max="100" value="75"></label>
+<label for="open">Échappement<input id="open" type="range" min="0" max="100" value="50" aria-label="Échappement, de feutré à libre"></label>
+<label for="sens" id="sensl" hidden>Réactivité<input id="sens" type="range" min="50" max="250" value="140"></label></div>
+</div></div>
+<p id="note">Réglez tout à l’arrêt, puis posez l’iPhone sur un support fixe, écran allumé et page ouverte. Votre position n’est ni enregistrée ni envoyée : elle ne sert qu’à calculer la vitesse, dans le téléphone. Gardez un volume qui laisse entendre la circulation. La vitesse affichée est une estimation.</p>
+</main>
+<script id="dsp">
+// Synthèse : chaque cylindre envoie une impulsion d'échappement dans ses tubes (lignes à retard).
+// Fonction autonome : elle est aussi recopiée dans l'AudioWorklet.
+function makeSynth(sr){
+  const N=4096,M=N-1,C=343*1.35; // son plus rapide dans les gaz chauds
+  let e=null,cyl=[],bk=[],ph=0,rpm=0,load=0,open=.5,on=0,amp=0,spool=0,chuff=0,lastLoad=0,fanPh=0,tPh=0;
+  let tick=0,tk1=0,tk2=0,inL=0,inB=0,fanL=0,fanB=0,chL=0,rum=0,rumT=0;
+  let burst=0,thud=0,thPh=0,jake=0,kn=0,knA=0,knR=[],air=0,airD=1,aL=0,aH=0,aL2=0,aH2=0,airV=0,gPh=0;
+  let honk=null;
+  const T={rpm:0,load:0,brk:0,open:.5,on:0,fire:1};
+  const rd=(b,w,d)=>{const i=Math.floor(d),f=d-i;return b[(w-i)&M]*(1-f)+b[(w-i-1)&M]*f};
+  const reson=(f,q,g)=>{const w=2*Math.PI*f/sr,a=Math.sin(w)/(2*q),n=1+a;return{b:a/n*g,a1:-2*Math.cos(w)/n,a2:(1-a)/n,x1:0,x2:0,y1:0,y2:0}};
+  const run=(r,x)=>{const y=r.b*(x-r.x2)-r.a1*r.y1-r.a2*r.y2;r.x2=r.x1;r.x1=x;r.y2=r.y1;r.y1=y;return y};
+  let w=0;
+  function setEngine(c){
+    e=c;
+    cyl=c.fire.map((o,i)=>({o:o/720,b:c.bank[i],d:c.hdr[i%c.hdr.length]/C*sr,g:c.cg[i%c.cg.length],a:1,px:0,pop:0,buf:new Float32Array(N),lp:0}));
+    honk=c.honk?reson(c.honk[0],c.honk[1],c.honk[2]):null;
+    knR=c.knock?[[620,1.6,1],[1350,2,1],[2500,2.2,.8],[4200,2,.35]].map(q=>reson(q[0],q[1],q[2])):[];
+    bk=[0,1].map(i=>({d:c.pipe[i]*2/C*sr,buf:new Float32Array(N),lp:0,l1:0,l2:0,pr:0,dc:0,x:0,res:c.body.map(r=>reson(r[0]*(i?1.04:1),r[1],r[2]))}));
+  }
+  function set(o){
+    if(o.shift){thud=o.shift<0?1:.5;thPh=0;if(o.shift<0)burst=1} // -1 : rétrogradage
+    if(o.air){air=Math.max(air,o.air);airD=Math.exp(-1/(sr*o.len))}
+    Object.assign(T,o);
+  }
+  function render(L,R){
+    const k=1-Math.exp(-1/(sr*.018)),two=c=>1-Math.exp(-2*Math.PI*c/sr);
+    if(!e){L.fill(0);R.fill(0);return}
+    const r0=rpm/e.red,cut=e.cut*1.7*(.5+.65*Math.max(load,burst*.7,jake))*(.7+.4*Math.min(1,r0*1.4))*Math.pow(2,(T.open-.5)*2.4);
+    const kc=two(Math.min(cut,sr*.4)),khdr=two(5200),kbk=two(e.fbcut),khp=two(28),kpr=two(e.prf||420),kin1=two(e.intake[0]*(.6+r0)),kin2=two(e.intake[0]*.35);
+    const fanF=e.fan?rpm/60*e.fan[0]:0,kf1=two(fanF*1.5+300),kf2=two(fanF*.5+120);
+    const tickW=2*Math.PI*e.tick[1]/sr,tr=Math.exp(-1/(sr*.0016)),ta1=2*tr*Math.cos(tickW),ta2=-tr*tr;
+    const at=.022+.06*r0,dur=.33,level=(.3+.7*Math.max(load,burst*.45,jake*.95))*(.62+.5*r0),
+      pops=e.pops+(e.pops>=.05?burst*.4:burst*e.pops*2),bD=Math.exp(-1/(sr*.42)),thD=Math.exp(-1/(sr*.035)),knD=Math.exp(-1/(sr*.0022)),
+      jT=e.jake&&load<.12&&r0>.42?Math.min(1,T.brk*3+burst):0,mx=e.mix||[.72,.42],hw=1+(e.howl||0)*r0*r0,tb=e.turboHz||[1500,6800],lag=e.turboHz?.55:1;
+    for(let i=0;i<L.length;i++){
+      rpm+=(T.rpm-rpm)*k;load+=(T.load-load)*k*1.3;amp+=(T.on-amp)*k*.5;
+      if((w&1023)===0)rumT=Math.random()*2-1;
+      rum+=(rumT-rum)*.0004; // légère irrégularité de régime
+      ph+=rpm*(1+rum*e.hunt*(1-Math.min(1,r0*2)))/120/sr;if(ph>=1)ph-=1;
+      const nz=Math.random()*2-1;
+      let in0=0,in1=0,breath=0;
+      for(let j=0;j<cyl.length;j++){
+        const c=cyl[j];let x=ph-c.o;if(x<0)x+=1;
+        if(x<c.px){ // nouveau cycle de ce cylindre
+          c.a=c.g*(1+e.jit*(Math.random()*2-1)*(1.25-load));
+          const f=T.fire>=1||Math.random()<T.fire;if(!f)c.a*=.1; // entraîné sans allumage : simple souffle
+          c.pop=(e.pops&&load<.12&&r0>.38-.14*burst&&Math.random()<pops*(r0+.2))?1.2+Math.random()*2.2:0;
+          tick+=(.5+Math.random()*.5)*e.tick[0];
+          if(e.knock)knA=e.knock*c.g*(.65+Math.random()*.7)*(1-.35*r0)*(1-jake)*(f?1:.12);
+        }
+        c.px=x;
+        let p=0;
+        if(x<dur){
+          const u=x/dur,q=u/at;
+          p=(q*Math.exp(1-q)*(1-u)*level+.1*Math.sin(Math.PI*u)*level)*c.a;
+          p+=nz*p*e.breath;
+          if(c.pop)p+=c.pop*Math.exp(-u*9)*(nz*.8+.5);
+          breath+=1-u;
+        }
+        const back=rd(c.buf,w,c.d*2);c.lp+=(back-c.lp)*khdr;
+        c.buf[w&M]=p+c.lp*e.hr+1e-20;
+        const o=rd(c.buf,w,c.d);
+        if(c.b)in1+=o;else in0+=o;
+      }
+      const src=[in0*(1-e.cross)+in1*e.cross,in1*(1-e.cross)+in0*e.cross];
+      // admission
+      inL+=(nz-inL)*kin1;inB+=(inL-inB)*kin2;
+      const intake=(inL-inB)*e.intake[1]*load*(.3+r0)*(.35+.65*Math.min(1,breath*.5));
+      // distribution : petits chocs métalliques
+      const tky=tick+ta1*tk1+ta2*tk2;tk2=tk1;tk1=tky;tick=0;
+      let ex=tky*.012*(1-.5*load)+intake;
+      if(e.fan){fanL+=(nz-fanL)*kf1;fanB+=(fanL-fanB)*kf2;fanPh+=fanF/sr;fanPh-=Math.floor(fanPh);
+        ex+=((fanL-fanB)*.5+Math.sin(6.283185*fanPh)*.035)*e.fan[1]*r0}
+      if(e.turbo){
+        spool+=((load*Math.min(1,r0*1.7))-spool)*(load>spool?1.6:2.6)*lag/sr;
+        if(lastLoad-load>.25&&spool>.3){chuff=spool;lastLoad=load}
+        lastLoad+=(load-lastLoad)*6/sr;if(load>lastLoad)lastLoad=load;
+        chuff*=1-5.5/sr;tPh+=(tb[0]+tb[1]*spool)/sr;tPh-=Math.floor(tPh);
+        chL+=(nz-chL)*(.12+.3*chuff);
+        ex+=e.turbo*(Math.sin(6.283185*tPh)*.03*spool*spool+(nz-chL)*.05*spool*spool+(nz-chL)*chuff*(e.turboHz?.07:.28*(.65+.35*Math.sin(w*2*Math.PI*31/sr))));
+      }
+      burst*=bD;jake+=(jT-jake)*k*.25;
+      if(e.knock){kn+=(knA-kn)*.25;knA*=knD;let q=0;for(let z=0;z<knR.length;z++)q+=run(knR[z],kn*(nz+.5));ex+=q*.5} // cognement diesel
+      if(thud>.001){thPh+=72/sr;ex+=thud*Math.sin(6.283185*thPh)*.16;thud*=thD} // choc de transmission
+      if(honk)ex+=run(honk,in0+in1*.8)*load*(.25+r0);                // résonance des trompettes d'admission
+      if(e.gear){gPh+=rpm/60*e.gear[0]/sr;gPh-=Math.floor(gPh);ex+=(Math.sin(6.283185*gPh)+.4*Math.sin(12.56637*gPh))*e.gear[1]*(.25+r0)}
+      for(let b=0;b<2;b++){
+        const B=bk[b];
+        B.lp+=(rd(B.buf,w,B.d)-B.lp)*kbk;
+        const y=src[b]+B.lp*e.fb;B.buf[w&M]=y;
+        B.l1+=(y-B.l1)*kc;B.l2+=(B.l1-B.l2)*kc;
+        let z=B.l2*.6+B.l1*.3;for(let r=0;r<B.res.length;r++)z+=run(B.res[r],B.l1);
+        B.pr+=(z-B.pr)*kpr;z=B.pr*.5+(z-B.pr)*(1.5+load); // présence
+        B.dc+=(z-B.dc)*khp;z-=B.dc;
+        z*=e.drive*(1+.35*load)*hw;z+=.25*z*z/(1+z*z); // crêtes asymétriques, comme une onde raidie
+        B.x=z/Math.sqrt(1+z*z)/Math.sqrt(e.drive);
+      }
+      const l=bk[0].x,r=bk[1].x;
+      L[i]=((l*mx[0]+r*mx[1])*e.gain+ex*e.exg)*amp;
+      R[i]=((r*mx[0]+l*mx[1])*e.gain+ex*e.exg)*amp;
+      if(air>.004){ // air comprimé : souffle vif qui s'assourdit quand la pression tombe
+        const g=Math.min(.9,.16+.75*air),n2=Math.random()*2-1,v=1.15*Math.pow(air,.7);
+        aL+=(nz-aL)*g;aH+=(aL-aH)*.17;aL2+=(n2-aL2)*g;aH2+=(aL2-aH2)*.17;
+        airV+=((air>.03?v:0)-airV)*.004;L[i]+=((aL-aH)*.8+(aL2-aH2)*.35)*airV;R[i]+=((aL2-aH2)*.8+(aL-aH)*.35)*airV;air*=airD}
+      w=(w+1)|0;
+    }
+  }
+  return{setEngine,render,set,jump(o){rpm=o.rpm;load=o.load}};
+}
+</script>
+<script id="eng">
+// fire : allumages en degrés sur 720 ; bank : ligne d'échappement ; hdr/pipe : longueurs en mètres
+const ENG=[
+{id:'combi',name:'Combi',paint:'#1b7772',about:'Quatre cylindres à plat refroidi par air, 1 600 cm³. Pétarade ronde, soufflerie et cliquetis de soupapes.',
+ idle:850,red:4600,max:5000,gears:[34,58,88,166],inertia:1,flare:1.9,
+ fire:[0,180,360,540],bank:[0,1,1,0],hdr:[.45,.72,.5,.8],cg:[1,.88,1.05,.92],pipe:[1.1,1.25],
+ cross:.35,hr:-.45,fb:-.5,fbcut:1500,cut:1500,body:[[115,1.4,.8],[330,3,.9],[760,3.5,.7]],jit:.24,hunt:.05,breath:.35,intake:[900,.35],tick:[1.5,3100],fan:[14,1],turbo:0,pops:.03,drive:1.5,gain:1,exg:1},
+{id:'v8',name:'V8',paint:'#b3261a',about:'Gros V8 américain à vilebrequin en croix. Ralenti qui boite, grondement grave et retours d’échappement.',
+ idle:680,red:6000,max:6500,gears:[44,66,90,116,144,178],inertia:.9,flare:2.4,
+ fire:[0,90,180,270,360,450,540,630],bank:[0,1,1,0,1,0,0,1],hdr:[.7,.85,.78,.95],cg:[1,.9,1.08,.95,.88,1.05,.97,1.02],pipe:[1.9,2.05],
+ cross:.08,hr:-.4,fb:-.42,fbcut:1100,cut:1900,body:[[78,2,1.6],[185,1.2,.4],[520,2.5,.9]],jit:.2,hunt:.06,breath:.28,intake:[600,.4],tick:[.35,2400],fan:0,turbo:0,pops:.07,drive:2.1,gain:1,exg:1},
+{id:'i5',name:'5 cyl.',paint:'#f0b400',on:'#17191a',about:'Cinq cylindres turbo de rallye des années 80. Chant décalé, sifflement du turbo et décharge au lever de pied.',
+ idle:900,red:7200,max:8000,gears:[42,64,88,114,142,178],inertia:1.3,flare:2,
+ fire:[0,144,288,432,576],bank:[0,0,0,0,0],hdr:[.5,.62,.74,.58,.46],cg:[1,.8,1.1,.88,1.04],pipe:[1.45,1.45],
+ cross:.5,hr:-.42,fb:-.48,fbcut:2000,cut:2300,body:[[150,2.5,1],[430,3.5,1.1],[1150,4,.6]],jit:.13,hunt:.04,breath:.32,intake:[1400,.4],tick:[.4,3600],fan:0,turbo:1,pops:.1,drive:2.4,gain:1,exg:1},
+{id:'f6',name:'Flat 6',paint:'#5b3a8c',about:'Six cylindres à plat atmosphérique de sportive allemande. Râpeux en bas, hurlement métallique jusqu’à 9 000 tr/min.',
+ idle:950,red:8800,max:9500,gears:[46,68,91,116,142,170,205],inertia:1.6,flare:2.5,
+ fire:[0,120,240,360,480,600],bank:[0,1,0,1,0,1],hdr:[.4,.46,.43],cg:[1,.9,1.05,.94,1.02,.88],pipe:[.75,.82],
+ cross:.3,hr:-.5,fb:-.52,fbcut:3200,cut:3000,body:[[210,2.5,.8],[620,3.5,1],[1650,4,.75]],jit:.11,hunt:.03,breath:.24,intake:[1800,.6],tick:[.6,4100],fan:0,turbo:0,pops:.05,drive:2.2,gain:1,exg:1},
+{id:'v12',name:'V12',paint:'#153c9a',about:'V12 italien de grand tourisme. Allumage tous les 60°, très lisse au ralenti, puis un chant aigu et soyeux.',
+ idle:900,red:8500,max:9000,gears:[46,68,91,116,142,170,205],inertia:1.5,flare:2.4,
+ fire:[0,60,120,180,240,300,360,420,480,540,600,660],bank:[0,1,0,1,0,1,0,1,0,1,0,1],hdr:[.52,.55,.58],cg:[1,.95,1.03,.97,1.02,.96],pipe:[.95,1.02],
+ cross:.15,hr:-.45,fb:-.5,fbcut:3000,cut:3300,body:[[260,2.5,.8],[780,3.5,1],[2100,4.5,.8]],jit:.07,hunt:.02,breath:.16,intake:[1900,.45],tick:[.25,4300],fan:0,turbo:0,pops:.03,drive:1.9,gain:1,exg:1},
+{id:'2cv',name:'2 CV',paint:'#4f6f86',about:'Bicylindre à plat de 602 cm³. Un petit « teuf-teuf » nerveux, avec le ventilateur en fond.',
+ idle:800,red:5700,max:6000,gears:[34,66,108,168],inertia:1.1,flare:1.8,
+ fire:[0,360],bank:[0,1],hdr:[.5,.68],cg:[1,.84],pipe:[.8,.92],
+ cross:.42,hr:-.45,fb:-.5,fbcut:2200,cut:2100,body:[[160,1.6,.8],[470,3,1],[1100,4,.7]],jit:.26,hunt:.07,breath:.35,intake:[1200,.35],tick:[1.8,3500],fan:[9,1.1],turbo:0,pops:.03,drive:1.9,gain:1.05,exg:1},
+{id:'vtwin',name:'V-twin',paint:'#8a3d12',about:'Gros bicylindre de moto américaine, en V à 45°. Deux coups rapprochés, puis un silence : le fameux galop au ralenti.',
+ idle:820,red:5500,max:6000,gears:[42,63,86,111,140,176],inertia:1.1,flare:2,
+ fire:[0,315],bank:[0,1],hdr:[.55,.8],cg:[1,.9],pipe:[.75,.95],
+ cross:.4,hr:-.4,fb:-.5,fbcut:1500,cut:2000,body:[[85,1.4,1.3],[240,2,.8],[680,3,.8]],jit:.18,hunt:.06,breath:.3,intake:[700,.4],tick:[.8,2600],fan:0,turbo:0,pops:.12,drive:2.4,gain:1,exg:1},
+{id:'boxer',name:'Boxer',paint:'#0f5fa8',about:'Quatre cylindres à plat turbo de rallye japonais. Collecteurs inégaux : battement grave et irrégulier, plus la décharge du turbo.',
+ idle:820,red:7000,max:8000,gears:[42,63,86,111,140,178],inertia:1.3,flare:2,
+ fire:[0,180,360,540],bank:[0,0,1,1],hdr:[.45,.5,1.15,1.25],cg:[1,.95,.74,.8],pipe:[1.7,1.7],
+ cross:.5,hr:-.4,fb:-.5,fbcut:1500,cut:1900,body:[[105,1.5,1.1],[270,2,.8],[720,3,.8]],jit:.14,hunt:.04,breath:.3,intake:[1200,.4],tick:[.4,3300],fan:0,turbo:1.1,pops:.1,drive:2.3,gain:1,exg:1},
+{id:'v10',name:'V10 F1',paint:'#c4123f',about:'V10 de Formule 1 des années 2000. Ralenti à 4 500 tr/min et cri strident jusqu’à 18 500. Baissez le volume au premier essai.',
+ low:7500,idle:4500,red:18500,max:19000,gears:[50,70,91,113,136,160,190],inertia:2,flare:1.9,
+ fire:[0,72,144,216,288,360,432,504,576,648],bank:[0,1,0,1,0,1,0,1,0,1],hdr:[.3,.32,.31],cg:[1,.94,1.04,.97,1.02],pipe:[.42,.46],
+ cross:.2,hr:-.5,fb:-.45,fbcut:5000,cut:5200,body:[[450,2,.7],[1300,3,1],[2900,4,.8]],jit:.08,hunt:.02,breath:.2,intake:[2600,.5],tick:[.3,4800],fan:0,turbo:0,pops:.05,drive:2.2,gain:.85,exg:1},
+{id:'camion',name:'Camion',paint:'#3d4a2a',about:'Six cylindres diesel de poids lourd, 13 litres. Claquement au ralenti, frein moteur qui gronde et « pschiit » d’air comprimé au freinage.',
+ low:1150,idle:560,red:2100,max:2500,gears:[15,24,36,52,72,97,128,172],inertia:.7,shiftT:.34,blipT:.3,truck:1,flare:1.6,
+ fire:[0,120,240,360,480,600],bank:[0,1,0,1,0,1],hdr:[.7,.95,1.2,.75,1.0,1.25],cg:[1,.84,1.08,.9,1.05,.86],pipe:[2.3,2.75],
+ cross:.4,hr:-.35,fb:-.42,fbcut:800,cut:1300,body:[[62,1.2,1.5],[128,1.5,1],[310,2,.8],[720,2.2,.6]],jit:.14,hunt:.025,breath:.26,intake:[600,.5],tick:[.5,3300],fan:[8,.8],turbo:1.1,turboHz:[900,5200],knock:1.1,gear:[23,.01],jake:1,pops:0,drive:2.1,gain:1,exg:1},
+{id:'csl',name:'M3 CSL',paint:'#59646b',about:'Six cylindres en ligne de la BMW M3 E46 CSL. La boîte à air en carbone rugit à l’accélération, puis l’échappement râpe, métallique, jusqu’à 8 000 tr/min.',
+ idle:900,red:8000,max:9000,gears:[44,66,90,116,142,172],inertia:1.6,flare:2.2,shiftT:.09,blipT:.16,
+ fire:[0,120,240,360,480,600],bank:[0,1,0,1,0,1],hdr:[.5,.58,.54,.62,.52,.56],cg:[1,.93,1.05,.95,1.03,.91],pipe:[1.15,1.24],
+ cross:.36,mix:[.68,.5],hr:-.46,fb:-.44,fbcut:2600,cut:2700,body:[[190,1.5,.6],[560,2,.6],[1450,2.4,1],[2700,3,.9]],jit:.1,hunt:.03,breath:.14,intake:[1100,.75],honk:[470,1,.65],howl:.6,prf:650,tick:[.6,3900],fan:0,turbo:0,pops:.05,drive:2.4,gain:.85,exg:1},
+{id:'dtm',name:'155 DTM',paint:'#a80f1c',about:'V6 de 2,5 litres de l’Alfa Romeo 155 V6 TI du DTM. Ralenti nerveux, sifflement des pignons de course et hurlement jusqu’à 11 800 tr/min.',
+ low:4500,idle:2400,red:11800,max:12000,gears:[52,72,94,118,142,170],inertia:2.2,flare:1.8,shiftT:.05,blipT:.12,
+ fire:[0,120,240,360,480,600],bank:[0,1,0,1,0,1],hdr:[.33,.36,.34],cg:[1,.92,1.05,.95,1.02,.93],pipe:[.48,.55],
+ cross:.2,mix:[.64,.52],hr:-.46,fb:-.45,fbcut:5000,cut:5600,body:[[340,1.5,.6],[900,2,1],[2000,2.4,1.2],[3500,3,.9]],jit:.1,hunt:.05,breath:.13,intake:[2000,.4],honk:[850,1.3,.3],gear:[15,.02],howl:.9,prf:1000,tick:[.5,4600],fan:0,turbo:0,pops:.12,drive:2.4,gain:.95,exg:1},
+{id:'lfa',name:'LFA',paint:'#3f4658',about:'V10 de 4,8 litres de la Lexus LFA. Admission accordée comme un instrument, très peu de souffle, et un cri pur et plein jusqu’à 9 000 tr/min.',
+ idle:900,red:9000,max:10000,gears:[48,70,94,118,144,174],inertia:2.2,flare:2.8,shiftT:.12,blipT:.14,
+ fire:[0,72,144,216,288,360,432,504,576,648],bank:[0,1,0,1,0,1,0,1,0,1],hdr:[.45,.46,.45],cg:[1,.92,1.06,.95,1.04,.9,1.03],pipe:[.82,.88],
+ cross:.14,mix:[.8,.32],hr:-.46,fb:-.48,fbcut:4200,cut:4600,body:[[350,1.3,.8],[1500,1.6,1.5],[2300,2,1.3],[3600,2.6,1]],jit:.05,hunt:.02,breath:.06,intake:[1500,.25],honk:[480,1.2,.2],howl:.9,prf:1300,tick:[.25,4500],fan:0,turbo:0,pops:.05,drive:2.3,gain:.85,exg:1}
+];
+</script>
+<script id="fus">
+// Fusion GPS + accéléromètre. Le GPS donne la vitesse environ 1 fois par seconde, avec du retard.
+// L'accéléromètre réagit tout de suite, mais on ignore comment le téléphone est posé : on apprend
+// donc la direction « avant » (3 poids) et le retard du GPS en comparant les deux pendant la conduite.
+// Temps en secondes, vitesses en m/s.
+function makeFusion(){
+  const LAG=[0,.4,.8,1.2,1.6],N=1024;
+  let T=new Float64Array(N),X=[0,1,2].map(()=>new Float64Array(N)),n=0,A=[0,0,0],lm=0;
+  let mod=LAG.map(l=>({l,w:[0,0,0],P:[[1,0,0],[0,1,0],[0,0,1]],err:0})),vari=0,cnt=0,best=mod[0],conf=0;
+  let fx=null,slope=0,est=0,acc=0,last=0,rate=0;
+  const I=t=>{ // intégrale de l'accélération jusqu'à t
+    if(!n)return[0,0,0];let i=n-1;const lo=Math.max(0,n-N);
+    while(i>lo&&T[i%N]>t)i--;
+    const a=i%N,b=(i+1)%N;if(i+1>=n||T[a]>t)return X.map(x=>x[a]);
+    const f=(t-T[a])/Math.max(1e-6,T[b]-T[a]);return X.map(x=>x[a]+(x[b]-x[a])*f)};
+  const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2],sub=(a,b)=>a.map((x,i)=>x-b[i]);
+  function motion(t,x,y,z){
+    const v=[x,y,z];if(!v.every(Number.isFinite))return;
+    let dt=t-lm;if(!(dt>0&&dt<.5))dt=.016;lm=t;
+    const p=n?(n-1)%N:-1,k=n%N;T[k]=t;X.forEach((q,i)=>q[k]=(p<0?0:q[p])+v[i]*dt);n++;
+    const g=1-Math.exp(-dt/.22);A=A.map((a,i)=>a+(v[i]-a)*g);
+  }
+  function fix(t,v){
+    if(fx&&t<=fx.t)return;
+    if(fx){
+      const dt=t-fx.t,dv=v-fx.v;
+      if(dt<3){
+        rate+=(1/dt-rate)*.3;slope+=(dv/dt-slope)*.6;
+        if(n>60&&dt>.2&&Math.abs(dv)>.25){ // moindres carrés récursifs, un modèle par retard possible
+          vari=vari*.96+dv*dv;cnt++;
+          for(const m of mod){
+            const x=sub(I(t-m.l),I(fx.t-m.l)),e=dv-dot(m.w,x);m.err=m.err*.96+e*e;
+            const Px=m.P.map(r=>dot(r,x)),d=.97+dot(x,Px)+.02;
+            m.w=m.w.map((w,i)=>w+Px[i]/d*e);
+            m.P=m.P.map((r,i)=>r.map((q,j)=>Math.min(50,(q-Px[i]*Px[j]/d)/.97)));
+          }
+          best=mod.reduce((a,b)=>b.err<a.err?b:a);
+          conf=cnt<6?0:Math.max(0,Math.min(1,(1-best.err/vari-.35)/.4));
+        }
+      }else slope=0;
+    }
+    fx={t,v:v<.4?0:v};
+  }
+  function get(t){
+    const dt=Math.min(.1,Math.max(0,t-last));last=t;if(!fx)return{v:0,a:0,conf,age:1e9,rate};
+    const age=t-fx.t,fresh=lm&&t-lm<.5?conf:0;
+    let target=fx.v+slope*Math.min(Math.max(age,0),1.2),a=age<2.5?slope:0;
+    if(age>2.5)target=age<45?est:0; // tunnel : on garde l'allure, puis on laisse retomber
+    if(fresh){
+      const ai=dot(best.w,A);a=a*(1-fresh)+ai*fresh;
+      if(age<4){const ti=fx.v+dot(best.w,sub(I(t),I(fx.t-best.l)));target=target*(1-fresh)+ti*fresh}
+    }
+    if(fx.v===0&&target<.7&&age<2.5){target=0;if(a<.35)a=0}
+    acc+=(a-acc)*(1-Math.exp(-dt/(fresh>.5?.08:.35)));
+    est=Math.max(0,est+acc*dt+(target-est)*Math.min(1,dt*(age>45?.3:2.6)));
+    if(target<=0.05&&est<.25)est=0;
+    return{v:est,a:est?acc:Math.max(0,acc),conf:fresh,age,rate};
+  }
+  return{motion,fix,get,debug:()=>({lag:best.l,w:best.w})};
+}
+</script>
+<script>{
+const $=i=>document.getElementById(i),clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
+let saved={};try{saved=JSON.parse(localStorage.getItem('moteur')||'{}')}catch{}
+let eng=ENG.find(e=>e.id===saved.eng)||ENG[0];
+for(const k of ['vol','open','sens'])if(Number.isFinite(saved[k]))$(k).value=saved[k];
+const save=()=>{try{localStorage.setItem('moteur',JSON.stringify({eng:eng.id,vol:+$('vol').value,open:+$('open').value,sens:+$('sens').value}))}catch{}};
+const S={state:'off',t:0,v:0,rpm:0,load:0,gear:0,thr:0,brk:0,mood:0,shift:0,since:9,cut:0,neutral:false,demo:false,dt:0,hit:true,held:0,purge:0,was:0};
+const P={gas:0,brk:0},K={gas:0,brk:0};
+
+// --- audio
+let ctx,send=()=>{},master;
+async function audio(){
+  if(ctx){if(ctx.state!=='running')await ctx.resume();return}
+  // iPhone : lecture même si le bouton silencieux est actif
+  try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch{}
+  ctx=new (window.AudioContext||window.webkitAudioContext)({latencyHint:'interactive'});
+  const go=ctx.resume();
+  master=ctx.createGain();
+  const lim=ctx.createDynamicsCompressor();lim.threshold.value=-9;lim.ratio.value=8;lim.attack.value=.004;lim.release.value=.12;
+  // petite résonance d'habitacle
+  const len=Math.floor(ctx.sampleRate*.16),ir=ctx.createBuffer(2,len,ctx.sampleRate);
+  for(let c=0;c<2;c++){const d=ir.getChannelData(c);let l=0;for(let i=0;i<len;i++){l+=((Math.random()*2-1)-l)*.35;d[i]=l*Math.exp(-i/len*7)}}
+  const rev=ctx.createConvolver();rev.buffer=ir;const wet=ctx.createGain();wet.gain.value=.22;
+  master.connect(lim);master.connect(rev);rev.connect(wet);wet.connect(lim);lim.connect(ctx.destination);
+  let node;
+  try{
+    const src=$('dsp').textContent+`;registerProcessor('moteur',class extends AudioWorkletProcessor{constructor(){super();this.s=makeSynth(sampleRate);this.port.onmessage=m=>m.data.eng?this.s.setEngine(m.data.eng):this.s.set(m.data)}process(i,o){const c=o[0];this.s.render(c[0],c[1]||new Float32Array(c[0].length));return true}})`;
+    const url=URL.createObjectURL(new Blob([src],{type:'text/javascript'}));
+    await ctx.audioWorklet.addModule(url);
+    node=new AudioWorkletNode(ctx,'moteur',{numberOfInputs:0,outputChannelCount:[2]});
+    send=m=>node.port.postMessage(m);
+  }catch(err){ // secours si l'AudioWorklet est refusé
+    const s=makeSynth(ctx.sampleRate);
+    node=ctx.createScriptProcessor(1024,1,2);
+    node.onaudioprocess=ev=>s.render(ev.outputBuffer.getChannelData(0),ev.outputBuffer.getChannelData(1));
+    send=m=>m.eng?s.setEngine(m.eng):s.set(m);
+  }
+  window._node=node; // évite le ramasse-miettes de Safari
+  node.connect(master);send({eng});volume();await go;
+}
+const volume=()=>{if(master)master.gain.setTargetAtTime((+$('vol').value/100)**2*1.6,ctx.currentTime,.03)};
+
+// --- voiture réelle : GPS et accéléromètre
+let gps=false,fus=null,watch=null,lock=null,prec=0,moOK=false,prev=null;
+const now=()=>Date.now()/1000;
+function onMotion(ev){const a=ev.acceleration;if(!a||a.x===null)return;moOK=true;fus?.motion(now(),a.x,a.y,a.z)}
+function onPos(p){
+  const c=p.coords;prec=c.accuracy;$('msg').textContent='';
+  let t=p.timestamp/1000;if(Math.abs(now()-t)>10)t=now(); // horodatage absent ou aberrant
+  let v=c.speed;
+  if(!(v>=0)){ // vitesse absente : on la déduit de deux positions précises
+    v=null;
+    if(prev&&prec<25&&t-prev.t>.5&&t-prev.t<5){
+      const k=Math.PI/180*6371000,dx=(c.longitude-prev.o)*k*Math.cos(c.latitude*Math.PI/180),dy=(c.latitude-prev.a)*k;v=Math.hypot(dx,dy)/(t-prev.t);
+    }else if(prec<25&&!prev)v=0;
+  }
+  prev={t,a:c.latitude,o:c.longitude};
+  if(v!==null&&v<70)fus.fix(t,v);
+}
+function onErr(e){
+  if(e.code===1){gpsOff();$('msg').textContent='La localisation est refusée. Sur iPhone : Réglages, Confidentialité et sécurité, Service de localisation, Safari, « Lorsque l’app est active », avec « Position exacte ». Rechargez ensuite la page.'}
+}
+async function awake(){try{if(gps&&document.visibilityState==='visible'&&(!lock||lock.released))lock=await navigator.wakeLock.request('screen')}catch{}}
+function gpsOn(){ // à appeler directement depuis un toucher : iOS l'exige pour demander l'accès
+  if(!navigator.geolocation||!isSecureContext){$('msg').textContent='Le GPS exige une adresse en https.';return false}
+  fus=makeFusion();prev=null;moOK=false;gps=true;
+  const D=window.DeviceMotionEvent;
+  if(D){
+    const add=()=>{if(gps)addEventListener('devicemotion',onMotion)};
+    if(D.requestPermission)D.requestPermission().then(r=>{if(r==='granted')add()}).catch(()=>{});else add();
+  }
+  watch=navigator.geolocation.watchPosition(onPos,onErr,{enableHighAccuracy:true,maximumAge:0,timeout:20000});
+  awake();return true;
+}
+function gpsOff(){
+  gps=false;if(watch!==null)navigator.geolocation.clearWatch(watch);watch=null;
+  removeEventListener('devicemotion',onMotion);lock?.release?.().catch(()=>{});lock=null;S.v=0;ui();
+}
+// accélération mesurée -> pédales équivalentes
+function pedals(){
+  const f=fus.get(now()),k=+$('sens').value/100,v=f.v,push=Math.min(4.2,62/Math.max(v,1));
+  S.v=v*3.6;
+  const hold=v>.5?.1+.0004*v*v/push:0; // filet de gaz à vitesse stable
+  return[f.a<-.35?0:clamp(hold+Math.max(0,f.a)/push*k,0,1),f.a<-.9&&v>.3?clamp((-f.a-.9)/5*k,0,1):0];
+}
+function status(){
+  if(!gps)return;const f=fus.get(now()),q=n=>n.toFixed(1).replace('.',',');
+  $('s1').textContent=f.age>1e6?'GPS : recherche du signal…':f.age>4?'GPS : signal perdu, allure maintenue':`GPS : précision ${Math.round(prec)} m`+(f.rate?`, ${q(f.rate)} mesure/s`:'');
+  $('s2').textContent=!moOK?'Accéléromètre : indisponible, le son suivra avec du retard':f.conf>.6?'Accéléromètre : calibré, réaction rapide':'Accéléromètre : calibrage, accélérez et freinez normalement';
+  $('s3').textContent='Mise en veille : '+(lock&&!lock.released?'bloquée':'à désactiver dans Réglages, Luminosité et affichage');
+}
+setInterval(status,500);
+document.addEventListener('visibilitychange',()=>{awake();if(document.visibilityState==='visible'&&ctx&&ctx.state!=='running')ctx.resume().catch(()=>{})});
+
+// --- véhicule : poussée d'un van électrique, boîte fictive
+const TRIP=[[50,.45,9],[30,.3,5],[90,.75,10],[70,.3,4],[130,1,14],[50,0,7],[80,.6,7],[0,0,8]];
+const hiss=(air,len)=>send({air,len});
+function step(dt){
+  S.t+=dt;S.since+=dt;
+  let g=Math.max(P.gas,K.gas),b=Math.max(P.brk,K.brk);
+  if(S.demo){
+    S.dt+=dt;let q=S.dt%TRIP.reduce((a,s)=>a+s[2],0),i=0;while(q>TRIP[i][2])q-=TRIP[i++][2];
+    const [to,lim]=TRIP[i],d=to-S.v;g=clamp(d*.12+(to?.12:0),0,lim||.12);b=clamp(-d*.03-.1,0,.5);if(!to&&S.v<8)b=.4;
+  }
+  if(gps)[g,b]=pedals();
+  const run=S.state==='on';
+  S.thr+=((run?g:0)-S.thr)*Math.min(1,dt*14);S.brk+=(b-S.brk)*Math.min(1,dt*14);
+  S.mood=Math.max(Math.min(1,S.thr*1.1),Math.min(1,S.brk*2),S.mood-dt*.22); // conduite calme (0) à sportive (1)
+  const ms=S.v/3.6,push=S.neutral?0:S.thr*Math.min(4.2,62/Math.max(ms,1));
+  let a=push-S.brk*7.5-.00042*ms*ms-(ms>.05?.12+(S.neutral?0:.45*(1-S.thr)):0);
+  if(!gps)S.v=clamp(S.v+a*3.6*dt,0,160);
+  const E=eng;
+  if(S.state==='crank'){ // le moteur prend directement
+    S.gear=S.neutral?0:1;S.rpm+=(E.idle*1.2-S.rpm)*dt*9;S.load=.45;
+    if(S.t>.22){S.state='on';S.t=0}
+  }
+  else if(!run){S.rpm=Math.max(0,S.rpm-dt*3500);S.load=0;if(S.neutral)S.gear=0}
+  else if(S.neutral){
+    S.gear=0;S.cut-=dt;
+    if(S.rpm>=E.red)S.cut=.055;
+    const l=S.cut>0?0:S.thr;
+    S.rpm+=dt*(l*E.red*2.1*E.inertia-(S.cut>0?E.red*.7:(S.rpm-E.idle)*(1.1+.8*(1-l))*E.inertia)); // au limiteur, le régime ne retombe que de quelques %
+    if(S.t<.38)S.rpm+=(E.idle*E.flare-S.rpm)*dt*11;
+    S.rpm=clamp(S.rpm,E.idle*.92,E.red*1.003);S.load=Math.max(l,S.t<.3?.7:.08);
+  }else{
+    if(!S.gear){S.gear=1;while(S.gear<E.gears.length&&S.v/E.gears[S.gear-1]>.8)S.gear++}
+    const at=n=>S.v/E.gears[n-1],n=E.gears.length;
+    if(S.since>(E.truck?.75:.46)){
+      // au freinage, on rétrograde vers 2 500 tr/min (E.low sinon) ; à l'accélération, dès que le rapport inférieur tient
+      const up=.5+.5*S.mood,land=k=>k===1?Math.min(.62,up*.86):up*.86,pull=S.thr>.04&&S.brk<.05||S.mood<.05;
+      if(S.gear<n&&pull&&at(S.gear)>=up&&S.rpm>E.red*(up-.005)){S.gear++;S.since=0;S.shift=1;send({shift:1});if(E.truck)hiss(.22,.05)}
+      else if(S.gear>1&&at(S.gear-1)<land(S.gear-1)&&(S.thr>.3||at(S.gear)*E.red<(E.low||2500))){S.gear--;S.since=0;S.shift=-1;S.hit=false;if(E.truck)hiss(.22,.05)}
+    }
+    const wheel=at(S.gear)*E.red,slip=E.idle+S.thr*E.red*.3;
+    let want=S.gear===1?Math.max(wheel,slip):Math.max(wheel,E.idle);
+    let l=S.thr,rate=S.gear===1?9:22;
+    if(S.t<.38&&S.v<2){want=E.idle*E.flare;l=Math.max(l,.7)}
+    const cut=E.shiftT||.15,blip=E.blipT||.19;
+    if(S.shift>0&&S.since<cut+.12){rate=E.truck?6:12;if(S.since<cut)l=0}
+    if(S.shift<0&&S.since<.6&&wheel>E.idle*1.15){ // pas de coup de gaz presque à l'arrêt
+      if(S.since<.05)l=0;                                   // débrayage
+      else if(S.since<.05+blip){l=.95;want=wheel*1.07+E.red*.05;rate=E.truck?8:15} // coup de gaz
+      else{if(!S.hit){S.hit=true;send({shift:-1})}rate=16;if(S.thr<.05)l=0}        // embrayage, frein moteur
+    }
+    S.rpm+=(Math.min(want,E.red)-S.rpm)*Math.min(1,dt*rate);
+    S.load=Math.max(l,S.v<2?.08:0);
+  }
+  if(E.truck){ // air comprimé des freins
+    if(S.brk>.15)S.held=Math.max(S.held,S.brk);
+    if(S.brk<.06&&S.held){hiss(.45+.4*S.held,.13);S.held=0}
+    if(S.v===0&&S.was>0)S.purge=.35;
+    if(S.purge>0&&(S.purge-=dt)<=0)hiss(1,.45);
+  }
+  S.was=S.v;
+  send({brk:S.brk,rpm:S.rpm,load:S.load,open:+$('open').value/100,on:S.state==='off'?(S.rpm>60?1:0):1,fire:S.state==='off'?0:1});
+}
+let last=performance.now();
+setInterval(()=>{const n=performance.now();let d=Math.min(.1,(n-last)/1000);last=n;while(d>0){step(Math.min(d,.02));d-=.02}},16);
+
+// --- compte-tours
+const pol=(r,a)=>[200+r*Math.sin(a),200-r*Math.cos(a)],ang=r=>(-130+260*r/eng.max)*Math.PI/180;
+const arc=(r,a,b)=>{const p=pol(r,a),q=pol(r,b);return`M${p}A${r} ${r} 0 ${b-a>Math.PI?1:0} 1 ${q}`};
+function dial(){
+  let s=`<circle cx="200" cy="206" r="192" fill="#0003"/><circle cx="200" cy="200" r="192" fill="#d9dcdc"/><circle cx="200" cy="200" r="185" fill="#8d9293"/><circle cx="200" cy="200" r="180" fill="#f7f4ea"/><path d="${arc(163,ang(eng.red),ang(eng.max))}" fill="none" stroke="#d5281b" stroke-width="18"/>`;
+  const G=eng.max>12000?2000:eng.max<3500?500:1000; // pas des graduations
+  for(let r=0;r<=eng.max;r+=G/4){const M=r%G===0,a=ang(r),p=pol(172,a),q=pol(M?150:r%(G/2)?164:158,a);
+    s+=`<path d="M${p}L${q}" stroke="#17191a" stroke-width="${M?5:2}"/>`;
+    if(M){const t=pol(127,a);s+=`<text x="${t[0]}" y="${t[1]+11}" font-size="32" text-anchor="middle">${String(r/1000).replace('.',',')}</text>`}}
+  s+=`<text x="200" y="132" font-size="16" text-anchor="middle">tr/min × 1000</text><g id="needle"><path d="M194 236L198 48L202 48L206 236Z" fill="#d5281b"/></g><circle cx="200" cy="200" r="20" fill="#17191a"/>
+  <text id="spd" x="200" y="296" font-size="64" text-anchor="middle">0</text><text x="200" y="318" font-size="18" text-anchor="middle">km/h</text><text id="gr" x="200" y="360" font-size="30" text-anchor="middle">N</text>`;
+  $('dial').innerHTML=s;
+}
+function draw(){
+  $('needle').setAttribute('transform',`rotate(${-130+260*clamp(S.rpm/eng.max,0,1)} 200 200)`);
+  $('spd').textContent=Math.round(S.v);$('gr').textContent=S.gear?S.gear+(S.gear===1?'re':'e'):'N';
+  $('gas').firstChild.style.transform=`scaleY(${S.demo||gps?S.thr:Math.max(P.gas,K.gas)})`;$('brk').firstChild.style.transform=`scaleY(${S.brk.toFixed(3)})`;
+  requestAnimationFrame(draw);
+}
+function choose(e){
+  const r=S.rpm/eng.red;eng=e;S.gear=0;if(S.state==='on')S.rpm=Math.max(e.idle,r*e.red);
+  const st=document.documentElement.style;st.setProperty('--paint',e.paint);document.querySelector('meta[name=theme-color]').content=e.paint;st.setProperty('--on',e.on||'#fff');
+  $('about').textContent=e.about;[...$('pick').children].forEach((b,i)=>b.setAttribute('aria-pressed',ENG[i]===e));
+  $('air').hidden=!e.truck;S.held=S.purge=0;dial();send({eng:e});save();
+}
+$('pick').innerHTML=ENG.map(e=>`<button id="e-${e.id}">${e.name}</button>`).join('');
+[...$('pick').children].forEach((b,i)=>b.onclick=()=>choose(ENG[i]));
+
+async function ignite(){
+  try{await audio();if(!gps)$('msg').textContent=''}catch{$('msg').textContent='Le son n’a pas pu démarrer. Touchez de nouveau Démarrer.';return}
+  if(S.state==='off'){S.state='crank';S.t=0;S.rpm=0;}ui();
+}
+function ui(){$('gps').setAttribute('aria-pressed',gps);$('gps').textContent=gps?'GPS actif, toucher pour quitter':'Suivre ma voiture (GPS)';
+  for(const i of ['pedals','hint','neutral','demo'])$(i).hidden=gps;for(const i of ['stat','sensl'])$(i).hidden=!gps;status();
+  const o=S.state!=='off';$('start').setAttribute('aria-pressed',o);$('start').textContent=o?'Arrêter':'Démarrer';
+  $('neutral').setAttribute('aria-pressed',S.neutral);$('demo').setAttribute('aria-pressed',S.demo)}
+$('gps').onclick=()=>{if(gps)return gpsOff();S.neutral=S.demo=false;if(gpsOn()){S.v=0;if(S.state==='off')ignite();ui()}};
+$('start').onclick=()=>{if(S.state==='off')ignite();else{S.state='off';S.demo=false;if(eng.truck)hiss(1,.45);ui()}};
+$('air').onclick=async()=>{try{await audio();hiss(1,.45)}catch{}};
+$('neutral').onclick=()=>{S.neutral=!S.neutral;if(S.neutral)S.demo=false;ui()};
+$('demo').onclick=()=>{S.demo=!S.demo;S.dt=0;if(S.demo){S.neutral=false;if(S.state==='off')ignite()}ui()};
+for(const id of ['gas','brk']){
+  const el=$(id),set=ev=>{const r=el.getBoundingClientRect();P[id]=clamp(1.12-(ev.clientY-r.top)/r.height*1.05,.08,1)};
+  el.addEventListener('pointerdown',ev=>{ev.preventDefault();try{el.setPointerCapture(ev.pointerId)}catch{}S.demo=false;ui();set(ev);if(S.state==='off')$('msg').textContent='Touchez d’abord Démarrer.'});
+  el.addEventListener('pointermove',ev=>{if(P[id])set(ev)});
+  for(const t of ['pointerup','pointercancel','lostpointercapture'])el.addEventListener(t,()=>P[id]=0);
+  el.addEventListener('contextmenu',ev=>ev.preventDefault());
+  el.addEventListener('touchstart',ev=>ev.preventDefault(),{passive:false});
+}
+const key=(ev,v)=>{if(ev.target.type==='range')return;const a=document.activeElement?.id;
+  let id={ArrowUp:'gas',ArrowDown:'brk'}[ev.key]||((ev.key===' '||ev.key==='Enter')&&(a==='gas'||a==='brk')?a:0);
+  if(id&&!gps){ev.preventDefault();K[id]=v;if(v&&S.demo){S.demo=false;ui()}}};
+addEventListener('keydown',e=>key(e,1));addEventListener('keyup',e=>key(e,0));
+addEventListener('blur',()=>{K.gas=K.brk=P.gas=P.brk=0});
+// après un appel ou un verrouillage, iOS suspend le son : on le relance au prochain toucher
+addEventListener('pointerup',()=>{if(ctx&&ctx.state!=='running')ctx.resume().catch(()=>{})});
+$('vol').oninput=()=>{volume();save()};$('open').oninput=$('sens').oninput=save;
+choose(eng);draw();
+}</script></body></html>
