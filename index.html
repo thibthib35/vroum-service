@@ -83,7 +83,7 @@ function makeSynth(sr){
   let w=0;
   function setEngine(c){
     e=c;
-    cyl=c.fire.map((o,i)=>({o:o/720,b:c.bank[i],d:c.hdr[i%c.hdr.length]/C*sr,g:c.cg[i%c.cg.length],a:1,px:0,pop:0,buf:new Float32Array(N),lp:0}));
+    cyl=c.fire.map((o,i)=>({o:o/720,b:c.bank[i],d:c.hdr[i%c.hdr.length]/C*sr,g:c.cg[i%c.cg.length],a:1,px:0,buf:new Float32Array(N),lp:0}));
     honk=c.honk?reson(c.honk[0],c.honk[1],c.honk[2]):null;
     knR=c.knock?[[620,1.6,1],[1350,2,1],[2500,2.2,.8],[4200,2,.35]].map(q=>reson(q[0],q[1],q[2])):[];
     bk=[0,1].map(i=>({d:c.pipe[i]*2/C*sr,buf:new Float32Array(N),lp:0,l1:0,l2:0,pr:0,dc:0,x:0,res:c.body.map(r=>reson(r[0]*(i?1.04:1),r[1],r[2]))}));
@@ -101,7 +101,7 @@ function makeSynth(sr){
     const fanF=e.fan?rpm/60*e.fan[0]:0,kf1=two(fanF*1.5+300),kf2=two(fanF*.5+120);
     const tickW=2*Math.PI*e.tick[1]/sr,tr=Math.exp(-1/(sr*.0016)),ta1=2*tr*Math.cos(tickW),ta2=-tr*tr;
     const at=.022+.06*r0,dur=.33,level=(.3+.7*Math.max(load,burst*.45,jake*.95))*(.62+.5*r0),
-      pops=e.pops+(e.pops>=.05?burst*.4:burst*e.pops*2),bD=Math.exp(-1/(sr*.42)),thD=Math.exp(-1/(sr*.035)),knD=Math.exp(-1/(sr*.0022)),
+      bD=Math.exp(-1/(sr*.42)),thD=Math.exp(-1/(sr*.035)),knD=Math.exp(-1/(sr*.0022)),
       jT=e.jake&&load<.12&&r0>.42?Math.min(1,T.brk*3+burst):0,mx=e.mix||[.72,.42],hw=1+(e.howl||0)*r0*r0,tb=e.turboHz||[1500,6800],lag=e.turboHz?.55:1;
     for(let i=0;i<L.length;i++){
       rpm+=(T.rpm-rpm)*k;load+=(T.load-load)*k*1.3;amp+=(T.on-amp)*k*.5;
@@ -115,7 +115,6 @@ function makeSynth(sr){
         if(x<c.px){ // nouveau cycle de ce cylindre
           c.a=c.g*(1+e.jit*(Math.random()*2-1)*(1.25-load));
           const f=T.fire>=1||Math.random()<T.fire;if(!f)c.a*=.1; // entraîné sans allumage : simple souffle
-          c.pop=(e.pops&&load<.12&&r0>.38-.14*burst&&Math.random()<pops*(r0+.2))?1.2+Math.random()*2.2:0;
           tick+=(.5+Math.random()*.5)*e.tick[0];
           if(e.knock)knA=e.knock*c.g*(.65+Math.random()*.7)*(1-.35*r0)*(1-jake)*(f?1:.12);
         }
@@ -125,7 +124,6 @@ function makeSynth(sr){
           const u=x/dur,q=u/at;
           p=(q*Math.exp(1-q)*(1-u)*level+.1*Math.sin(Math.PI*u)*level)*c.a;
           p+=nz*p*e.breath;
-          if(c.pop)p+=c.pop*Math.exp(-u*9)*(nz*.8+.5);
           breath+=1-u;
         }
         const back=rd(c.buf,w,c.d*2);c.lp+=(back-c.lp)*khdr;
@@ -185,55 +183,55 @@ const ENG=[
 {id:'combi',name:'Combi',paint:'#1b7772',about:'Quatre cylindres à plat refroidi par air, 1 600 cm³. Pétarade ronde, soufflerie et cliquetis de soupapes.',
  idle:850,red:4600,max:5000,gears:[34,58,88,166],inertia:1,flare:1.9,
  fire:[0,180,360,540],bank:[0,1,1,0],hdr:[.45,.72,.5,.8],cg:[1,.88,1.05,.92],pipe:[1.1,1.25],
- cross:.35,hr:-.45,fb:-.5,fbcut:1500,cut:1500,body:[[115,1.4,.8],[330,3,.9],[760,3.5,.7]],jit:.24,hunt:.05,breath:.35,intake:[900,.35],tick:[1.5,3100],fan:[14,1],turbo:0,pops:.03,drive:1.5,gain:1,exg:1},
-{id:'v8',name:'V8',paint:'#b3261a',about:'Gros V8 américain à vilebrequin en croix. Ralenti qui boite, grondement grave et retours d’échappement.',
+ cross:.35,hr:-.45,fb:-.5,fbcut:1500,cut:1500,body:[[115,1.4,.8],[330,3,.9],[760,3.5,.7]],jit:.24,hunt:.05,breath:.35,intake:[900,.35],tick:[1.5,3100],fan:[14,1],turbo:0,drive:1.5,gain:1,exg:1},
+{id:'v8',name:'V8',paint:'#b3261a',about:'Gros V8 américain à vilebrequin en croix. Ralenti qui boite, grondement grave et profond.',
  idle:680,red:6000,max:6500,gears:[44,66,90,116,144,178],inertia:.9,flare:2.4,
  fire:[0,90,180,270,360,450,540,630],bank:[0,1,1,0,1,0,0,1],hdr:[.7,.85,.78,.95],cg:[1,.9,1.08,.95,.88,1.05,.97,1.02],pipe:[1.9,2.05],
- cross:.08,hr:-.4,fb:-.42,fbcut:1100,cut:1900,body:[[78,2,1.6],[185,1.2,.4],[520,2.5,.9]],jit:.2,hunt:.06,breath:.28,intake:[600,.4],tick:[.35,2400],fan:0,turbo:0,pops:.07,drive:2.1,gain:1,exg:1},
+ cross:.08,hr:-.4,fb:-.42,fbcut:1100,cut:1900,body:[[78,2,1.6],[185,1.2,.4],[520,2.5,.9]],jit:.2,hunt:.06,breath:.28,intake:[600,.4],tick:[.35,2400],fan:0,turbo:0,drive:2.1,gain:1,exg:1},
 {id:'i5',name:'5 cyl.',paint:'#f0b400',on:'#17191a',about:'Cinq cylindres turbo de rallye des années 80. Chant décalé, sifflement du turbo et décharge au lever de pied.',
  idle:900,red:7200,max:8000,gears:[42,64,88,114,142,178],inertia:1.3,flare:2,
  fire:[0,144,288,432,576],bank:[0,0,0,0,0],hdr:[.5,.62,.74,.58,.46],cg:[1,.8,1.1,.88,1.04],pipe:[1.45,1.45],
- cross:.5,hr:-.42,fb:-.48,fbcut:2000,cut:2300,body:[[150,2.5,1],[430,3.5,1.1],[1150,4,.6]],jit:.13,hunt:.04,breath:.32,intake:[1400,.4],tick:[.4,3600],fan:0,turbo:1,pops:.1,drive:2.4,gain:1,exg:1},
+ cross:.5,hr:-.42,fb:-.48,fbcut:2000,cut:2300,body:[[150,2.5,1],[430,3.5,1.1],[1150,4,.6]],jit:.13,hunt:.04,breath:.32,intake:[1400,.4],tick:[.4,3600],fan:0,turbo:1,drive:2.4,gain:1,exg:1},
 {id:'f6',name:'Flat 6',paint:'#5b3a8c',about:'Six cylindres à plat atmosphérique de sportive allemande. Râpeux en bas, hurlement métallique jusqu’à 9 000 tr/min.',
  idle:950,red:8800,max:9500,gears:[46,68,91,116,142,170,205],inertia:1.6,flare:2.5,
  fire:[0,120,240,360,480,600],bank:[0,1,0,1,0,1],hdr:[.4,.46,.43],cg:[1,.9,1.05,.94,1.02,.88],pipe:[.75,.82],
- cross:.3,hr:-.5,fb:-.52,fbcut:3200,cut:3000,body:[[210,2.5,.8],[620,3.5,1],[1650,4,.75]],jit:.11,hunt:.03,breath:.24,intake:[1800,.6],tick:[.6,4100],fan:0,turbo:0,pops:.05,drive:2.2,gain:1,exg:1},
+ cross:.3,hr:-.5,fb:-.52,fbcut:3200,cut:3000,body:[[210,2.5,.8],[620,3.5,1],[1650,4,.75]],jit:.11,hunt:.03,breath:.24,intake:[1800,.6],tick:[.6,4100],fan:0,turbo:0,drive:2.2,gain:1,exg:1},
 {id:'v12',name:'V12',paint:'#153c9a',about:'V12 italien de grand tourisme. Allumage tous les 60°, très lisse au ralenti, puis un chant aigu et soyeux.',
  idle:900,red:8500,max:9000,gears:[46,68,91,116,142,170,205],inertia:1.5,flare:2.4,
  fire:[0,60,120,180,240,300,360,420,480,540,600,660],bank:[0,1,0,1,0,1,0,1,0,1,0,1],hdr:[.52,.55,.58],cg:[1,.95,1.03,.97,1.02,.96],pipe:[.95,1.02],
- cross:.15,hr:-.45,fb:-.5,fbcut:3000,cut:3300,body:[[260,2.5,.8],[780,3.5,1],[2100,4.5,.8]],jit:.07,hunt:.02,breath:.16,intake:[1900,.45],tick:[.25,4300],fan:0,turbo:0,pops:.03,drive:1.9,gain:1,exg:1},
+ cross:.15,hr:-.45,fb:-.5,fbcut:3000,cut:3300,body:[[260,2.5,.8],[780,3.5,1],[2100,4.5,.8]],jit:.07,hunt:.02,breath:.16,intake:[1900,.45],tick:[.25,4300],fan:0,turbo:0,drive:1.9,gain:1,exg:1},
 {id:'2cv',name:'2 CV',paint:'#4f6f86',about:'Bicylindre à plat de 602 cm³. Un petit « teuf-teuf » nerveux, avec le ventilateur en fond.',
  idle:800,red:5700,max:6000,gears:[34,66,108,168],inertia:1.1,flare:1.8,
  fire:[0,360],bank:[0,1],hdr:[.5,.68],cg:[1,.84],pipe:[.8,.92],
- cross:.42,hr:-.45,fb:-.5,fbcut:2200,cut:2100,body:[[160,1.6,.8],[470,3,1],[1100,4,.7]],jit:.26,hunt:.07,breath:.35,intake:[1200,.35],tick:[1.8,3500],fan:[9,1.1],turbo:0,pops:.03,drive:1.9,gain:1.05,exg:1},
+ cross:.42,hr:-.45,fb:-.5,fbcut:2200,cut:2100,body:[[160,1.6,.8],[470,3,1],[1100,4,.7]],jit:.26,hunt:.07,breath:.35,intake:[1200,.35],tick:[1.8,3500],fan:[9,1.1],turbo:0,drive:1.9,gain:1.05,exg:1},
 {id:'vtwin',name:'V-twin',paint:'#8a3d12',about:'Gros bicylindre de moto américaine, en V à 45°. Deux coups rapprochés, puis un silence : le fameux galop au ralenti.',
  idle:820,red:5500,max:6000,gears:[42,63,86,111,140,176],inertia:1.1,flare:2,
  fire:[0,315],bank:[0,1],hdr:[.55,.8],cg:[1,.9],pipe:[.75,.95],
- cross:.4,hr:-.4,fb:-.5,fbcut:1500,cut:2000,body:[[85,1.4,1.3],[240,2,.8],[680,3,.8]],jit:.18,hunt:.06,breath:.3,intake:[700,.4],tick:[.8,2600],fan:0,turbo:0,pops:.12,drive:2.4,gain:1,exg:1},
+ cross:.4,hr:-.4,fb:-.5,fbcut:1500,cut:2000,body:[[85,1.4,1.3],[240,2,.8],[680,3,.8]],jit:.18,hunt:.06,breath:.3,intake:[700,.4],tick:[.8,2600],fan:0,turbo:0,drive:2.4,gain:1,exg:1},
 {id:'boxer',name:'Boxer',paint:'#0f5fa8',about:'Quatre cylindres à plat turbo de rallye japonais. Collecteurs inégaux : battement grave et irrégulier, plus la décharge du turbo.',
  idle:820,red:7000,max:8000,gears:[42,63,86,111,140,178],inertia:1.3,flare:2,
  fire:[0,180,360,540],bank:[0,0,1,1],hdr:[.45,.5,1.15,1.25],cg:[1,.95,.74,.8],pipe:[1.7,1.7],
- cross:.5,hr:-.4,fb:-.5,fbcut:1500,cut:1900,body:[[105,1.5,1.1],[270,2,.8],[720,3,.8]],jit:.14,hunt:.04,breath:.3,intake:[1200,.4],tick:[.4,3300],fan:0,turbo:1.1,pops:.1,drive:2.3,gain:1,exg:1},
+ cross:.5,hr:-.4,fb:-.5,fbcut:1500,cut:1900,body:[[105,1.5,1.1],[270,2,.8],[720,3,.8]],jit:.14,hunt:.04,breath:.3,intake:[1200,.4],tick:[.4,3300],fan:0,turbo:1.1,drive:2.3,gain:1,exg:1},
 {id:'v10',name:'V10 F1',paint:'#c4123f',about:'V10 de Formule 1 des années 2000. Ralenti à 4 500 tr/min et cri strident jusqu’à 18 500. Baissez le volume au premier essai.',
  low:7500,idle:4500,red:18500,max:19000,gears:[50,70,91,113,136,160,190],inertia:2,flare:1.9,
  fire:[0,72,144,216,288,360,432,504,576,648],bank:[0,1,0,1,0,1,0,1,0,1],hdr:[.3,.32,.31],cg:[1,.94,1.04,.97,1.02],pipe:[.42,.46],
- cross:.2,hr:-.5,fb:-.45,fbcut:5000,cut:5200,body:[[450,2,.7],[1300,3,1],[2900,4,.8]],jit:.08,hunt:.02,breath:.2,intake:[2600,.5],tick:[.3,4800],fan:0,turbo:0,pops:.05,drive:2.2,gain:.85,exg:1},
+ cross:.2,hr:-.5,fb:-.45,fbcut:5000,cut:5200,body:[[450,2,.7],[1300,3,1],[2900,4,.8]],jit:.08,hunt:.02,breath:.2,intake:[2600,.5],tick:[.3,4800],fan:0,turbo:0,drive:2.2,gain:.85,exg:1},
 {id:'camion',name:'Camion',paint:'#3d4a2a',about:'Six cylindres diesel de poids lourd, 13 litres. Claquement au ralenti, frein moteur qui gronde et « pschiit » d’air comprimé au freinage.',
  low:1150,idle:560,red:2100,max:2500,gears:[15,24,36,52,72,97,128,172],inertia:.7,shiftT:.34,blipT:.3,truck:1,flare:1.6,
  fire:[0,120,240,360,480,600],bank:[0,1,0,1,0,1],hdr:[.7,.95,1.2,.75,1.0,1.25],cg:[1,.84,1.08,.9,1.05,.86],pipe:[2.3,2.75],
- cross:.4,hr:-.35,fb:-.42,fbcut:800,cut:1300,body:[[62,1.2,1.5],[128,1.5,1],[310,2,.8],[720,2.2,.6]],jit:.14,hunt:.025,breath:.26,intake:[600,.5],tick:[.5,3300],fan:[8,.8],turbo:1.1,turboHz:[900,5200],knock:1.1,gear:[23,.01],jake:1,pops:0,drive:2.1,gain:1,exg:1},
+ cross:.4,hr:-.35,fb:-.42,fbcut:800,cut:1300,body:[[62,1.2,1.5],[128,1.5,1],[310,2,.8],[720,2.2,.6]],jit:.14,hunt:.025,breath:.26,intake:[600,.5],tick:[.5,3300],fan:[8,.8],turbo:1.1,turboHz:[900,5200],knock:1.1,gear:[23,.01],jake:1,drive:2.1,gain:1,exg:1},
 {id:'csl',name:'M3 CSL',paint:'#59646b',about:'Six cylindres en ligne de la BMW M3 E46 CSL. La boîte à air en carbone rugit à l’accélération, puis l’échappement râpe, métallique, jusqu’à 8 000 tr/min.',
  idle:900,red:8000,max:9000,gears:[44,66,90,116,142,172],inertia:1.6,flare:2.2,shiftT:.09,blipT:.16,
  fire:[0,120,240,360,480,600],bank:[0,1,0,1,0,1],hdr:[.5,.58,.54,.62,.52,.56],cg:[1,.93,1.05,.95,1.03,.91],pipe:[1.15,1.24],
- cross:.36,mix:[.68,.5],hr:-.46,fb:-.44,fbcut:2600,cut:2700,body:[[190,1.5,.6],[560,2,.6],[1450,2.4,1],[2700,3,.9]],jit:.1,hunt:.03,breath:.14,intake:[1100,.75],honk:[470,1,.65],howl:.6,prf:650,tick:[.6,3900],fan:0,turbo:0,pops:.05,drive:2.4,gain:.85,exg:1},
+ cross:.36,mix:[.68,.5],hr:-.46,fb:-.44,fbcut:2600,cut:2700,body:[[190,1.5,.6],[560,2,.6],[1450,2.4,1],[2700,3,.9]],jit:.1,hunt:.03,breath:.14,intake:[1100,.75],honk:[470,1,.65],howl:.6,prf:650,tick:[.6,3900],fan:0,turbo:0,drive:2.4,gain:.85,exg:1},
 {id:'dtm',name:'155 DTM',paint:'#a80f1c',about:'V6 de 2,5 litres de l’Alfa Romeo 155 V6 TI du DTM. Ralenti nerveux, sifflement des pignons de course et hurlement jusqu’à 11 800 tr/min.',
  low:4500,idle:2400,red:11800,max:12000,gears:[52,72,94,118,142,170],inertia:2.2,flare:1.8,shiftT:.05,blipT:.12,
  fire:[0,120,240,360,480,600],bank:[0,1,0,1,0,1],hdr:[.33,.36,.34],cg:[1,.92,1.05,.95,1.02,.93],pipe:[.48,.55],
- cross:.2,mix:[.64,.52],hr:-.46,fb:-.45,fbcut:5000,cut:5600,body:[[340,1.5,.6],[900,2,1],[2000,2.4,1.2],[3500,3,.9]],jit:.1,hunt:.05,breath:.13,intake:[2000,.4],honk:[850,1.3,.3],gear:[15,.02],howl:.9,prf:1000,tick:[.5,4600],fan:0,turbo:0,pops:.12,drive:2.4,gain:.95,exg:1},
+ cross:.2,mix:[.64,.52],hr:-.46,fb:-.45,fbcut:5000,cut:5600,body:[[340,1.5,.6],[900,2,1],[2000,2.4,1.2],[3500,3,.9]],jit:.1,hunt:.05,breath:.13,intake:[2000,.4],honk:[850,1.3,.3],gear:[15,.02],howl:.9,prf:1000,tick:[.5,4600],fan:0,turbo:0,drive:2.4,gain:.95,exg:1},
 {id:'lfa',name:'LFA',paint:'#3f4658',about:'V10 de 4,8 litres de la Lexus LFA. Admission accordée comme un instrument, très peu de souffle, et un cri pur et plein jusqu’à 9 000 tr/min.',
  idle:900,red:9000,max:10000,gears:[48,70,94,118,144,174],inertia:2.2,flare:2.8,shiftT:.12,blipT:.14,
  fire:[0,72,144,216,288,360,432,504,576,648],bank:[0,1,0,1,0,1,0,1,0,1],hdr:[.45,.46,.45],cg:[1,.92,1.06,.95,1.04,.9,1.03],pipe:[.82,.88],
- cross:.14,mix:[.8,.32],hr:-.46,fb:-.48,fbcut:4200,cut:4600,body:[[350,1.3,.8],[1500,1.6,1.5],[2300,2,1.3],[3600,2.6,1]],jit:.05,hunt:.02,breath:.06,intake:[1500,.25],honk:[480,1.2,.2],howl:.9,prf:1300,tick:[.25,4500],fan:0,turbo:0,pops:.05,drive:2.3,gain:.85,exg:1}
+ cross:.14,mix:[.8,.32],hr:-.46,fb:-.48,fbcut:4200,cut:4600,body:[[350,1.3,.8],[1500,1.6,1.5],[2300,2,1.3],[3600,2.6,1]],jit:.05,hunt:.02,breath:.06,intake:[1500,.25],honk:[480,1.2,.2],howl:.9,prf:1300,tick:[.25,4500],fan:0,turbo:0,drive:2.3,gain:.85,exg:1}
 ];
 </script>
 <script id="fus">
@@ -320,7 +318,8 @@ async function audio(){
   const len=Math.floor(ctx.sampleRate*.16),ir=ctx.createBuffer(2,len,ctx.sampleRate);
   for(let c=0;c<2;c++){const d=ir.getChannelData(c);let l=0;for(let i=0;i<len;i++){l+=((Math.random()*2-1)-l)*.35;d[i]=l*Math.exp(-i/len*7)}}
   const rev=ctx.createConvolver();rev.buffer=ir;const wet=ctx.createGain();wet.gain.value=.22;
-  master.connect(lim);master.connect(rev);rev.connect(wet);wet.connect(lim);lim.connect(ctx.destination);
+  master.connect(lim);master.connect(rev);rev.connect(wet);wet.connect(lim);
+  const out=ctx.createGain();out.gain.value=.72;lim.connect(out);out.connect(ctx.destination); // marge : jamais d'écrêtage, même à fond
   let node;
   try{
     const src=$('dsp').textContent+`;registerProcessor('moteur',class extends AudioWorkletProcessor{constructor(){super();this.s=makeSynth(sampleRate);this.port.onmessage=m=>m.data.eng?this.s.setEngine(m.data.eng):this.s.set(m.data)}process(i,o){const c=o[0];this.s.render(c[0],c[1]||new Float32Array(c[0].length));return true}})`;
@@ -337,7 +336,7 @@ async function audio(){
   window._node=node; // évite le ramasse-miettes de Safari
   node.connect(master);send({eng});volume();await go;
 }
-const volume=()=>{if(master)master.gain.setTargetAtTime((+$('vol').value/100)**2*1.6,ctx.currentTime,.03)};
+const volume=()=>{if(master)master.gain.setTargetAtTime(+$('vol').value/100*1.05,ctx.currentTime,.03)};
 
 // --- voiture réelle : GPS et accéléromètre
 let gps=false,fus=null,watch=null,lock=null,prec=0,moOK=false,prev=null;
