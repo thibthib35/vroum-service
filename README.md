@@ -12,3 +12,5 @@ Le bruit d'un moteur thermique pour une voiture électrique, calculé en direct 
 Page statique, sans étape de construction : `index.html` contient la synthèse (`dsp`), les moteurs (`eng`), la fusion GPS et accéléromètre (`fus`) et l'interface. Le GPS exige une adresse https.
 
 Polices Barlow et Barlow Condensed : licence dans `fonts/LICENSE`. Projet personnel, sans lien avec les constructeurs cités.
+
+`sw.js` garde l'application disponible sans réseau. Il cherche toujours la dernière version d'abord, et ne sert la copie locale que si le réseau manque ou tarde.

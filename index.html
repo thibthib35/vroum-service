@@ -2,7 +2,7 @@
 <html lang="fr"><head><meta charset="utf-8">
 <title>Vroum Service</title>
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-180.png"><link rel="icon" href="icon-180.png">
+<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-180.png"><link rel="icon" sizes="192x192" href="icon-192.png"><link rel="icon" href="icon-180.png">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Vroum Service"><meta name="theme-color" content="#1b7772">
 <style>
 @font-face{font-family:"Barlow";font-weight:500;font-display:swap;src:url(fonts/barlow-latin-500-normal.woff2) format("woff2")}
@@ -40,6 +40,9 @@ button{font:inherit;color:inherit;border:0;cursor:pointer;-webkit-tap-highlight-
 label{display:grid;grid-template-columns:104px 1fr;align-items:center;min-height:44px}
 input[type=range]{width:100%;height:44px;margin:0;accent-color:var(--ink)}
 #note{margin:0;font-size:14px;border-top:1px solid;padding-top:12px;max-width:70ch}
+.opt{min-height:44px;border-radius:10px;background:rgb(0 0 0/.2);font-weight:600;width:100%}
+.opt[aria-pressed=true]{box-shadow:inset 0 0 0 2px var(--on)}
+#pick button{position:relative}#pick .fav::after{content:"★";position:absolute;top:3px;right:4px;font-size:11px;line-height:1}
 #gps{min-height:56px;border-radius:10px;background:rgb(0 0 0/.2);font-weight:600;font-size:18px;width:100%}
 #gps[aria-pressed=true]{background:var(--dial);color:var(--ink)}
 #stat{margin:0;padding:12px 14px;border-radius:10px;background:rgb(0 0 0/.2);display:grid;gap:4px}
@@ -55,15 +58,17 @@ input[type=range]{width:100%;height:44px;margin:0;accent-color:var(--ink)}
 <div><svg id="dial" viewBox="0 0 400 400" role="img" aria-label="Compte-tours"></svg></div>
 <div id="ctl">
 <p id="about"></p>
+<button id="fav" class="opt" aria-pressed="false">Ajouter aux favoris</button>
 <button id="gps" aria-pressed="false">Suivre ma voiture (GPS)</button>
 <div class="row"><button id="start" aria-pressed="false">Démarrer</button><button id="neutral" aria-pressed="false">Point mort</button><button id="demo" aria-pressed="false">Trajet auto</button><button id="air" hidden>Pschiit</button></div>
 <p id="msg" role="status"></p>
 <div id="stat" hidden><span id="s1"></span><span id="s2"></span><span id="s3"></span></div>
 <div id="pedals"><button class="pedal" id="brk"><i></i><span>Frein</span></button><button class="pedal" id="gas"><i></i><span>Accélérateur</span></button></div>
 <p id="hint">Gardez le doigt appuyé, et glissez vers le haut pour enfoncer la pédale. Au clavier : flèches haut et bas.</p>
-<p id="wheel">Au volant : « suivant » et « précédent » changent de moteur.</p>
+<p id="wheel"></p>
 <div><label for="vol">Volume<input id="vol" type="range" min="0" max="100" value="75"></label>
 <label for="open">Échappement<input id="open" type="range" min="0" max="100" value="50" aria-label="Échappement, de feutré à libre"></label>
+<button id="vs" class="opt" aria-pressed="true" hidden></button>
 <label for="sens" id="sensl" hidden>Réactivité<input id="sens" type="range" min="50" max="250" value="140"></label></div>
 </div></div>
 <p id="note">Réglez tout à l’arrêt, puis posez l’iPhone sur un support fixe, écran allumé et page ouverte. Votre position n’est ni enregistrée ni envoyée : elle ne sert qu’à calculer la vitesse, dans le téléphone. Gardez un volume qui laisse entendre la circulation. La vitesse affichée est une estimation.</p>
@@ -312,7 +317,9 @@ const $=i=>document.getElementById(i),clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
 let saved={};try{saved=JSON.parse(localStorage.getItem('moteur')||'{}')}catch{}
 let eng=ENG.find(e=>e.id===saved.eng)||ENG[0];
 for(const k of ['vol','open','sens'])if(Number.isFinite(saved[k]))$(k).value=saved[k];
-const save=()=>{try{localStorage.setItem('moteur',JSON.stringify({eng:eng.id,vol:+$('vol').value,open:+$('open').value,sens:+$('sens').value}))}catch{}};
+const favs=new Set((Array.isArray(saved.fav)?saved.fav:[]).filter(i=>ENG.some(e=>e.id===i)));
+let byspeed=saved.byspeed!==false;
+const save=()=>{try{localStorage.setItem('moteur',JSON.stringify({eng:eng.id,fav:[...favs],byspeed,vol:+$('vol').value,open:+$('open').value,sens:+$('sens').value}))}catch{}};
 const S={state:'off',t:0,v:0,rpm:0,load:0,gear:0,thr:0,brk:0,mood:0,shift:0,since:9,cut:0,neutral:false,demo:false,dt:0,hit:true,held:0,purge:0,was:0};
 const P={gas:0,brk:0},K={gas:0,brk:0};
 
@@ -368,10 +375,20 @@ function nowPlaying(){
     navigator.mediaSession.playbackState=S.state==='off'?'paused':'playing';
   }catch{}
 }
-const volume=()=>{if(master)master.gain.setTargetAtTime(+$('vol').value/100*1.05,ctx.currentTime,.03)};
+// en GPS : moitié moins fort jusqu'à 20 km/h, plein volume à partir de 110
+const speedGain=()=>gps&&byspeed?.5+.5*clamp((S.v-20)/90,0,1):1;
+const volume=(tau=.03)=>{if(master)master.gain.setTargetAtTime(+$('vol').value/100*1.05*speedGain(),ctx.currentTime,tau)};
+setInterval(()=>volume(.4),300);
 
 // commandes au volant ou au casque : suivant / précédent changent de moteur, lecture / pause démarrent et arrêtent
-const turn=d=>choose(ENG[(ENG.indexOf(eng)+d+ENG.length)%ENG.length]);
+// avec des favoris, on ne parcourt qu'eux, dans l'ordre de la liste
+function turn(d){let i=ENG.indexOf(eng);do i=(i+d+ENG.length)%ENG.length;while(favs.size&&!favs.has(ENG[i].id));if(ENG[i]!==eng)choose(ENG[i])}
+function showFavs(){
+  const on=favs.has(eng.id),n=favs.size;
+  $('fav').setAttribute('aria-pressed',on);$('fav').textContent=on?'★ Favori, toucher pour retirer':'☆ Ajouter aux favoris';
+  [...$('pick').children].forEach((b,i)=>{const f=favs.has(ENG[i].id);b.classList.toggle('fav',f);b.setAttribute('aria-label',ENG[i].name+(f?', favori':''))});
+  $('wheel').textContent=n?`Au volant : « suivant » et « précédent » parcourent vos favoris (${n}).`:'Au volant : « suivant » et « précédent » parcourent tous les moteurs. Ajoutez des favoris pour n’avoir qu’eux.';
+}
 for(const [k,f] of [['nexttrack',()=>turn(1)],['previoustrack',()=>turn(-1)],['play',()=>ignite()],['pause',()=>halt()],['stop',()=>halt()]])
   try{navigator.mediaSession.setActionHandler(k,f)}catch{}
 
@@ -515,19 +532,22 @@ function choose(e){
   const r=S.rpm/eng.red;eng=e;S.gear=0;if(S.state==='on')S.rpm=Math.max(e.idle,r*e.red);
   const st=document.documentElement.style;st.setProperty('--paint',e.paint);document.querySelector('meta[name=theme-color]').content=e.paint;st.setProperty('--on',e.on||'#fff');
   $('about').textContent=e.about;[...$('pick').children].forEach((b,i)=>b.setAttribute('aria-pressed',ENG[i]===e));
-  $('air').hidden=!e.truck;S.held=S.purge=0;dial();send({eng:e});save();nowPlaying();
+  $('air').hidden=!e.truck;S.held=S.purge=0;dial();send({eng:e});save();nowPlaying();showFavs();
 }
 $('pick').innerHTML=ENG.map(e=>`<button id="e-${e.id}">${e.name}</button>`).join('');
 [...$('pick').children].forEach((b,i)=>b.onclick=()=>choose(ENG[i]));
+$('fav').onclick=()=>{favs.delete(eng.id)||favs.add(eng.id);showFavs();save()};
 
 async function ignite(){
   try{await audio();if(!gps)$('msg').textContent=''}catch{$('msg').textContent='Le son n’a pas pu démarrer. Touchez de nouveau Démarrer.';return}
   if(S.state==='off'){S.state='crank';S.t=0;S.rpm=0;}ui();
 }
 function ui(){nowPlaying();$('gps').setAttribute('aria-pressed',gps);$('gps').textContent=gps?'GPS actif, toucher pour quitter':'Suivre ma voiture (GPS)';
-  for(const i of ['pedals','hint','neutral','demo'])$(i).hidden=gps;for(const i of ['stat','sensl'])$(i).hidden=!gps;status();
+  for(const i of ['pedals','hint','neutral','demo'])$(i).hidden=gps;for(const i of ['stat','sensl','vs'])$(i).hidden=!gps;
+  $('vs').setAttribute('aria-pressed',byspeed);$('vs').textContent='Volume selon la vitesse : '+(byspeed?'oui':'non');status();
   const o=S.state!=='off';$('start').setAttribute('aria-pressed',o);$('start').textContent=o?'Arrêter':'Démarrer';
   $('neutral').setAttribute('aria-pressed',S.neutral);$('demo').setAttribute('aria-pressed',S.demo)}
+$('vs').onclick=()=>{byspeed=!byspeed;ui();save()};
 $('gps').onclick=()=>{if(gps)return gpsOff();S.neutral=S.demo=false;if(gpsOn()){S.v=0;if(S.state==='off')ignite();ui()}};
 function halt(){if(S.state==='off')return;S.state='off';S.demo=false;if(eng.truck)hiss(1,.45);track?.pause();ui()}
 $('start').onclick=()=>{if(S.state==='off')ignite();else halt()};
@@ -551,4 +571,5 @@ addEventListener('blur',()=>{K.gas=K.brk=P.gas=P.brk=0});
 addEventListener('pointerup',()=>{if(S.state!=='off'&&track?.paused)trackPlay();if(ctx&&ctx.state!=='running')ctx.resume().catch(()=>{})});
 $('vol').oninput=()=>{volume();save()};$('open').oninput=$('sens').oninput=save;
 choose(eng);draw();
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 }</script></body></html>
