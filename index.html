@@ -347,6 +347,14 @@ async function audio(){
   window._node=node; // évite le ramasse-miettes de Safari
   node.connect(master);send({eng});volume();await go;
 }
+// titre affiché par la voiture et l'écran verrouillé, à la place de l'adresse du site
+function nowPlaying(){
+  if(!navigator.mediaSession||!window.MediaMetadata)return;
+  try{
+    navigator.mediaSession.metadata=new MediaMetadata({title:'Vroum Service',artist:eng.name,album:'Vroum Service',artwork:[180,512].map(n=>({src:new URL(`icon-${n}.png`,location.href).href,sizes:`${n}x${n}`,type:'image/png'}))});
+    navigator.mediaSession.playbackState=S.state==='off'?'paused':'playing';
+  }catch{}
+}
 const volume=()=>{if(master)master.gain.setTargetAtTime(+$('vol').value/100*1.05,ctx.currentTime,.03)};
 
 // --- voiture réelle : GPS et accéléromètre
@@ -489,7 +497,7 @@ function choose(e){
   const r=S.rpm/eng.red;eng=e;S.gear=0;if(S.state==='on')S.rpm=Math.max(e.idle,r*e.red);
   const st=document.documentElement.style;st.setProperty('--paint',e.paint);document.querySelector('meta[name=theme-color]').content=e.paint;st.setProperty('--on',e.on||'#fff');
   $('about').textContent=e.about;[...$('pick').children].forEach((b,i)=>b.setAttribute('aria-pressed',ENG[i]===e));
-  $('air').hidden=!e.truck;S.held=S.purge=0;dial();send({eng:e});save();
+  $('air').hidden=!e.truck;S.held=S.purge=0;dial();send({eng:e});save();nowPlaying();
 }
 $('pick').innerHTML=ENG.map(e=>`<button id="e-${e.id}">${e.name}</button>`).join('');
 [...$('pick').children].forEach((b,i)=>b.onclick=()=>choose(ENG[i]));
@@ -498,7 +506,7 @@ async function ignite(){
   try{await audio();if(!gps)$('msg').textContent=''}catch{$('msg').textContent='Le son n’a pas pu démarrer. Touchez de nouveau Démarrer.';return}
   if(S.state==='off'){S.state='crank';S.t=0;S.rpm=0;}ui();
 }
-function ui(){$('gps').setAttribute('aria-pressed',gps);$('gps').textContent=gps?'GPS actif, toucher pour quitter':'Suivre ma voiture (GPS)';
+function ui(){nowPlaying();$('gps').setAttribute('aria-pressed',gps);$('gps').textContent=gps?'GPS actif, toucher pour quitter':'Suivre ma voiture (GPS)';
   for(const i of ['pedals','hint','neutral','demo'])$(i).hidden=gps;for(const i of ['stat','sensl'])$(i).hidden=!gps;status();
   const o=S.state!=='off';$('start').setAttribute('aria-pressed',o);$('start').textContent=o?'Arrêter':'Démarrer';
   $('neutral').setAttribute('aria-pressed',S.neutral);$('demo').setAttribute('aria-pressed',S.demo)}
