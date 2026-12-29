@@ -36,7 +36,7 @@ button{font:inherit;color:inherit;border:0;cursor:pointer;-webkit-tap-highlight-
 #gas i{background:#e9e4d3}
 .pedal::after{content:"";position:absolute;inset:14px;background:repeating-linear-gradient(#fff3 0 5px,transparent 5px 18px);border-radius:6px}
 .pedal span{position:absolute;z-index:1;left:50%;bottom:16px;transform:translateX(-50%);background:#17191a;padding:3px 12px;border-radius:6px}
-#hint{margin:0;font-size:14px}
+#hint,#wheel{margin:0;font-size:14px}
 label{display:grid;grid-template-columns:104px 1fr;align-items:center;min-height:44px}
 input[type=range]{width:100%;height:44px;margin:0;accent-color:var(--ink)}
 #note{margin:0;font-size:14px;border-top:1px solid;padding-top:12px;max-width:70ch}
@@ -61,6 +61,7 @@ input[type=range]{width:100%;height:44px;margin:0;accent-color:var(--ink)}
 <div id="stat" hidden><span id="s1"></span><span id="s2"></span><span id="s3"></span></div>
 <div id="pedals"><button class="pedal" id="brk"><i></i><span>Frein</span></button><button class="pedal" id="gas"><i></i><span>Accélérateur</span></button></div>
 <p id="hint">Gardez le doigt appuyé, et glissez vers le haut pour enfoncer la pédale. Au clavier : flèches haut et bas.</p>
+<p id="wheel">Au volant : « suivant » et « précédent » changent de moteur.</p>
 <div><label for="vol">Volume<input id="vol" type="range" min="0" max="100" value="75"></label>
 <label for="open">Échappement<input id="open" type="range" min="0" max="100" value="50" aria-label="Échappement, de feutré à libre"></label>
 <label for="sens" id="sensl" hidden>Réactivité<input id="sens" type="range" min="50" max="250" value="140"></label></div>
@@ -317,7 +318,19 @@ const P={gas:0,brk:0},K={gas:0,brk:0};
 
 // --- audio
 let ctx,send=()=>{},master;
+// Piste silencieuse en boucle : iOS n'envoie les commandes du volant qu'à une page qui « lit » un média.
+let track;
+function trackPlay(){
+  if(!track){
+    const n=8000*30,b=new Uint8Array(44+n).fill(128),d=new DataView(b.buffer),t=(o,x)=>{for(let i=0;i<x.length;i++)b[o+i]=x.charCodeAt(i)};
+    t(0,'RIFF');d.setUint32(4,36+n,true);t(8,'WAVEfmt ');d.setUint32(16,16,true);d.setUint16(20,1,true);d.setUint16(22,1,true);d.setUint32(24,8000,true);d.setUint32(28,8000,true);d.setUint16(32,1,true);d.setUint16(34,8,true);t(36,'data');d.setUint32(40,n,true);
+    track=new Audio(URL.createObjectURL(new Blob([b],{type:'audio/wav'})));track.loop=true;
+  }
+  track.play().catch(()=>{});
+}
 async function audio(){
+  try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch{}
+  trackPlay();
   if(ctx){if(ctx.state!=='running')await ctx.resume();return}
   // iPhone : lecture même si le bouton silencieux est actif
   try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch{}
@@ -356,6 +369,11 @@ function nowPlaying(){
   }catch{}
 }
 const volume=()=>{if(master)master.gain.setTargetAtTime(+$('vol').value/100*1.05,ctx.currentTime,.03)};
+
+// commandes au volant ou au casque : suivant / précédent changent de moteur, lecture / pause démarrent et arrêtent
+const turn=d=>choose(ENG[(ENG.indexOf(eng)+d+ENG.length)%ENG.length]);
+for(const [k,f] of [['nexttrack',()=>turn(1)],['previoustrack',()=>turn(-1)],['play',()=>ignite()],['pause',()=>halt()],['stop',()=>halt()]])
+  try{navigator.mediaSession.setActionHandler(k,f)}catch{}
 
 // --- voiture réelle : GPS et accéléromètre
 let gps=false,fus=null,watch=null,lock=null,prec=0,moOK=false,prev=null;
@@ -511,7 +529,8 @@ function ui(){nowPlaying();$('gps').setAttribute('aria-pressed',gps);$('gps').te
   const o=S.state!=='off';$('start').setAttribute('aria-pressed',o);$('start').textContent=o?'Arrêter':'Démarrer';
   $('neutral').setAttribute('aria-pressed',S.neutral);$('demo').setAttribute('aria-pressed',S.demo)}
 $('gps').onclick=()=>{if(gps)return gpsOff();S.neutral=S.demo=false;if(gpsOn()){S.v=0;if(S.state==='off')ignite();ui()}};
-$('start').onclick=()=>{if(S.state==='off')ignite();else{S.state='off';S.demo=false;if(eng.truck)hiss(1,.45);ui()}};
+function halt(){if(S.state==='off')return;S.state='off';S.demo=false;if(eng.truck)hiss(1,.45);track?.pause();ui()}
+$('start').onclick=()=>{if(S.state==='off')ignite();else halt()};
 $('air').onclick=async()=>{try{await audio();hiss(1,.45)}catch{}};
 $('neutral').onclick=()=>{S.neutral=!S.neutral;if(S.neutral)S.demo=false;ui()};
 $('demo').onclick=()=>{S.demo=!S.demo;S.dt=0;if(S.demo){S.neutral=false;if(S.state==='off')ignite()}ui()};
@@ -529,7 +548,7 @@ const key=(ev,v)=>{if(ev.target.type==='range')return;const a=document.activeEle
 addEventListener('keydown',e=>key(e,1));addEventListener('keyup',e=>key(e,0));
 addEventListener('blur',()=>{K.gas=K.brk=P.gas=P.brk=0});
 // après un appel ou un verrouillage, iOS suspend le son : on le relance au prochain toucher
-addEventListener('pointerup',()=>{if(ctx&&ctx.state!=='running')ctx.resume().catch(()=>{})});
+addEventListener('pointerup',()=>{if(S.state!=='off'&&track?.paused)trackPlay();if(ctx&&ctx.state!=='running')ctx.resume().catch(()=>{})});
 $('vol').oninput=()=>{volume();save()};$('open').oninput=$('sens').oninput=save;
 choose(eng);draw();
 }</script></body></html>
